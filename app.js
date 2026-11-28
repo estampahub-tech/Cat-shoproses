@@ -9,9 +9,9 @@ function formatMoney(amount) { return '$' + formatterCOP.format(amount); }
 
 const VALOR_PUNTO = 1000; 
 // ⚠️ VALORES POR DEFECTO SEGUROS (Si la hoja falla o está en 0)
-let META_GANANCIA = 100000; 
+let META_GANANCIA = 1000000; 
 let META_PUNTOS = META_GANANCIA / VALOR_PUNTO; 
-let PORCENTAJE_REGALO = 10; 
+let PORCENTAJE_REGALO = 2; 
 let SISTEMA_PUNTOS_ACTIVO = true; 
 
 let productos = [];
