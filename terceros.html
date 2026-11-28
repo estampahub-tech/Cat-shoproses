@@ -21,8 +21,8 @@
     .file-upload-wrapper { background: #0a0810; border: 2px dashed #e68caf; border-radius: 8px; padding: 20px; text-align: center; margin-bottom: 15px; cursor: pointer; position: relative; }
     .file-upload-wrapper input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
     .file-upload-text { color: #e68caf; font-size: 0.9rem; pointer-events: none; }
-    #previewContainer { display: flex; gap: 10px; overflow-x: auto; margin-bottom: 15px; padding-bottom: 5px; }
-    #previewContainer img { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; border: 1px solid #e68caf; }
+    #previewContainer { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 15px; padding-bottom: 5px; }
+    #previewContainer img { width: 50px; height: 50px; object-fit: cover; border-radius: 8px; border: 1px solid #e68caf; }
   </style>
 </head>
 <body>
@@ -73,7 +73,7 @@
         </div>
       </div>
 
-      <label>Fotos de la prenda (Puedes subir varias)</label>
+      <label>Fotos de la prenda (Hasta 10 fotos)</label>
       <div class="file-upload-wrapper">
         <input type="file" id="imagen" accept="image/*" multiple required onchange="previewImages(event)">
         <p class="file-upload-text">📸 Toca aquí para subir fotos</p>
@@ -102,15 +102,15 @@
       }
     }
 
-    // Mostrar vista previa de las fotos
+    // Mostrar vista previa (Permite hasta 10 fotos)
     function previewImages(event) {
       const container = document.getElementById('previewContainer');
       container.innerHTML = '';
       const files = event.target.files;
       
-      if (files.length > 5) {
-        alert('Por favor, sube un máximo de 5 fotos.');
-        event.target.value = ''; // Limpiar input
+      if (files.length > 10) {
+        alert('Por favor, sube un máximo de 10 fotos.');
+        event.target.value = '';
         return;
       }
 
@@ -140,15 +140,15 @@
         return;
       }
 
-      btn.textContent = 'Subiendo fotos...';
       btn.disabled = true;
       msg.textContent = '';
 
       try {
-        // 1. SUBIR IMÁGENES A IMGBB
         let uploadedUrls = [];
         
         for (let i = 0; i < files.length; i++) {
+          btn.textContent = `Subiendo foto ${i+1} de ${files.length}...`;
+          
           const formData = new FormData();
           formData.append('image', files[i]);
 
@@ -168,7 +168,6 @@
 
         btn.textContent = 'Guardando prenda...';
         
-        // 2. UNIR ENLACES Y GUARDAR EN GOOGLE SHEETS
         const urlsConcatenadas = uploadedUrls.join(',');
 
         const payload = {
@@ -179,7 +178,7 @@
           precio_venta: document.getElementById('precio_venta').value,
           stock: document.getElementById('stock').value,
           tallas: document.getElementById('tallas').value,
-          imagen: urlsConcatenadas, // Aquí enviamos todas las URLs separadas por coma
+          imagen: urlsConcatenadas, 
           proveedor: document.getElementById('proveedor').value
         };
 
