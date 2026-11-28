@@ -547,8 +547,8 @@ function iniciarTemporizadorInactividad() {
     detenerProtector();
   }
   
-  // Configuramos 60,000 ms = 1 minuto
-  idleTimer = setTimeout(mostrarProtector, 60000); 
+  // Configuramos 15,000 ms = 1 minuto
+  idleTimer = setTimeout(mostrarProtector, 15000); 
 }
 
 function mostrarProtector() {
@@ -571,7 +571,7 @@ function mostrarProtector() {
       img.src = slideshowImages[currentSlideIndex];
       img.classList.remove('fade-out');
     }, 500); // Espera a que termine la animación de fundido
-  }, 4000);
+  }, 3000);
 }
 
 function detenerProtector() {
