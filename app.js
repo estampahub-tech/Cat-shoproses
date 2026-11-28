@@ -1,5 +1,5 @@
 // ==========================================================
-// SHOP ROSES · Catálogo (Galería de Fotos Múltiples)
+// SHOP ROSES · Catálogo (Galería de Fotos Múltiples Corregida)
 // ==========================================================
 
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw7gnp6dx6DywtMtapzZttYTWaq1pG43XTNvpExw2IVkARrsHIiXUCSf7MhiizMJpJ9GA/exec';
@@ -51,7 +51,7 @@ function getAllImages(urlString) {
 document.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => { $('#loader')?.classList.add('hidden'); }, 1000);
   
-  const cachedProds = localStorage.getItem('shoproses_catalogo_v8'); // v8 para actualizar
+  const cachedProds = localStorage.getItem('shoproses_catalogo_v9'); // v9 para actualizar
   if (cachedProds) {
     const parsed = JSON.parse(cachedProds);
     productos = parsed.productos;
@@ -81,7 +81,7 @@ async function cargarProductos() {
       PORCENTAJE_REGALO = Number(data.config.regalo) || 10;
     }
 
-    localStorage.setItem('shoproses_catalogo_v8', JSON.stringify({ productos: productos, config: { meta: META_GANANCIA, regalo: PORCENTAJE_REGALO } }));
+    localStorage.setItem('shoproses_catalogo_v9', JSON.stringify({ productos: productos, config: { meta: META_GANANCIA, regalo: PORCENTAJE_REGALO } }));
     postCarga();
   } catch (err) { 
     console.error('Error cargando:', err); 
@@ -162,7 +162,6 @@ function renderCatalogo() {
   });
 }
 
-// NUEVA FUNCIÓN PARA CAMBIAR LA FOTO EN EL MODAL
 window.cambiarFotoPrincipal = function(elemento, url) {
   document.getElementById('modalMainImg').src = url;
   document.querySelectorAll('.gallery-thumb').forEach(img => img.classList.remove('active'));
@@ -173,7 +172,6 @@ function abrirModal(id) {
   const p = productos.find(x => String(x.ID).trim() === String(id).trim());
   if (!p) return;
   
-  // Lógica de Galería de Imágenes
   const imagenes = getAllImages(p.ImagenURL);
   const mainImg = imagenes.length > 0 ? imagenes[0] : 'https://via.placeholder.com/500/17141f/e68caf?text=Shop+Roses';
   
@@ -257,6 +255,7 @@ function abrirModal(id) {
   $('#modalOverlay').classList.add('open');
 }
 
+// 🔥 AQUÍ ESTÁ LA CORRECCIÓN: TOMA LA IMAGEN QUE ESTÁ EN PANTALLA
 window.agregarAlCarrito = function(id) {
   const p = productos.find(x => String(x.ID).trim() === String(id).trim());
   if (!p || Number(p.Stock) <= 0) return mostrarToast('Producto agotado', 'error');
@@ -264,16 +263,28 @@ window.agregarAlCarrito = function(id) {
   const tallaSelect = document.getElementById('selectTalla');
   const tallaElegida = tallaSelect ? tallaSelect.value : 'Única';
 
-  const existente = carrito.find(x => String(x.id) === String(id) && x.talla === tallaElegida);
+  // Capturamos la foto que el cliente está viendo en la galería
+  const mainImgEl = document.getElementById('modalMainImg');
+  const fotoElegida = mainImgEl ? mainImgEl.src : getFirstImage(p.ImagenURL);
+
+  // Buscamos si ya está ese MISMO producto, en la MISMA talla y MISMO color (foto)
+  const existente = carrito.find(x => String(x.id) === String(id) && x.talla === tallaElegida && x.imagen === fotoElegida);
   
   if (existente) { 
     existente.cantidad++; 
   } else { 
     const puntosItem = Math.floor((Number(p.Precio_Actual) - Number(p.Costo || 0)) / VALOR_PUNTO);
     carrito.push({ 
-      id: p.ID, nombre: p.Nombre, precio: Number(p.Precio_Actual), precioAntes: Number(p.Precio_Antes) || Number(p.Precio_Actual),
-      costo: Number(p.Costo) || 0, talla: tallaElegida, proveedor: p.Proveedor || 'Shop Roses', imagen: getFirstImage(p.ImagenURL), 
-      puntos: puntosItem, cantidad: 1 
+      id: p.ID, 
+      nombre: p.Nombre, 
+      precio: Number(p.Precio_Actual), 
+      precioAntes: Number(p.Precio_Antes) || Number(p.Precio_Actual),
+      costo: Number(p.Costo) || 0, 
+      talla: tallaElegida, 
+      proveedor: p.Proveedor || 'Shop Roses', 
+      imagen: fotoElegida, // <--- AQUÍ GUARDAMOS LA FOTO DEL COLOR ELEGIDO
+      puntos: puntosItem, 
+      cantidad: 1 
     }); 
   }
   
@@ -458,7 +469,7 @@ function mostrarExito(orderId) {
   if(document.getElementById('couponInput')) document.getElementById('couponInput').value = ''; 
   actualizarCarrito(); 
   $('#cartOverlay').classList.remove('open');
-  localStorage.removeItem('shoproses_catalogo_v8'); 
+  localStorage.removeItem('shoproses_catalogo_v9'); 
   cargarProductos(); 
 }
 
