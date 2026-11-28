@@ -45,11 +45,19 @@
     .config-box h3 { color: var(--gold); font-size: 1rem; margin-bottom: 15px; }
     .config-row { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
     .config-row label { font-size: 0.85rem; color: var(--dim); }
-    .config-row input { padding: 10px; border-radius: 8px; border: 1px solid #444; background: #0a0810; color: white; width: 120px; }
+    .config-row input[type="number"] { padding: 10px; border-radius: 8px; border: 1px solid #444; background: #0a0810; color: white; width: 120px; }
 
     .cancel-box { background: var(--surface); padding: 20px; border-radius: 12px; border: 1px solid var(--danger); margin-bottom: 30px; }
     .cancel-box h3 { color: var(--danger); font-size: 1rem; margin-bottom: 15px; }
     .cancel-box input { padding: 10px; border-radius: 8px; border: 1px solid #444; background: #0a0810; color: white; width: 200px; margin-right: 10px; }
+
+    /* SWITCH ESTILIZADO */
+    .switch { position: relative; display: inline-block; width: 50px; height: 26px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #444; transition: .4s; border-radius: 34px; }
+    .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
+    input:checked + .slider { background-color: var(--success); }
+    input:checked + .slider:before { transform: translateX(24px); }
   </style>
 </head>
 <body>
@@ -72,6 +80,16 @@
 
     <div class="config-box">
       <h3>⚙️ Configuración de la Barra de Progreso (Regalo)</h3>
+      
+      <div class="config-row" style="margin-bottom: 20px;">
+        <label>Estado del sistema de puntos:</label>
+        <label class="switch">
+          <input type="checkbox" id="cfgPuntosActivo" checked>
+          <span class="slider"></span>
+        </label>
+        <span id="txtEstadoPuntos" style="font-size:0.85rem; font-weight:bold; color:var(--success);">Activado</span>
+      </div>
+
       <div class="config-row">
         <label>Margen de ganancia requerido ($):</label>
         <input type="number" id="cfgMeta" placeholder="Ej: 100000">
@@ -122,6 +140,19 @@
 
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbw7gnp6dx6DywtMtapzZttYTWaq1pG43XTNvpExw2IVkARrsHIiXUCSf7MhiizMJpJ9GA/exec';
+    const formatterCOP = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 0 });
+
+    // Evento para cambiar el texto del switch
+    document.getElementById('cfgPuntosActivo')?.addEventListener('change', function() {
+      const txt = document.getElementById('txtEstadoPuntos');
+      if(this.checked) {
+        txt.textContent = 'Activado';
+        txt.style.color = 'var(--success)';
+      } else {
+        txt.textContent = 'Desactivado';
+        txt.style.color = 'var(--danger)';
+      }
+    });
 
     function verificarAcceso() {
       const code = document.getElementById('accessCode').value.trim();
@@ -146,13 +177,15 @@
     async function guardarConfig() {
       const meta = document.getElementById('cfgMeta').value;
       const regalo = document.getElementById('cfgRegalo').value;
-      if(!meta || !regalo) return alert('Llena ambos campos.');
+      const puntosActivo = document.getElementById('cfgPuntosActivo').checked ? 'SI' : 'NO';
+      
+      if(!meta || !regalo) return alert('Llena los campos de meta y porcentaje.');
 
       const btn = event.target; btn.textContent = 'Guardando...'; btn.disabled = true;
       try {
         await fetch(API_URL, {
           method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'saveConfig', meta: Number(meta), porcentaje: Number(regalo) })
+          body: JSON.stringify({ action: 'saveConfig', meta: Number(meta), porcentaje: Number(regalo), sistemaPuntos: puntosActivo })
         });
         alert('✅ Configuración guardada.');
       } catch(e) { alert('Error al guardar.'); } 
@@ -171,7 +204,7 @@
         if(data.status === 'success') {
           alert('✅ ' + data.message);
           document.getElementById('cancelOrderId').value = '';
-          cargarTodo(); // Recargar stock e historial
+          cargarTodo();
         } else {
           alert('❌ Error: ' + data.message);
         }
@@ -187,13 +220,20 @@
         const data = await res.json();
         
         if(data.status === 'success') {
-          document.getElementById('statVentas').textContent = '$' + (Number(data.stats.ventasHoy) || 0);
+          document.getElementById('statVentas').textContent = '$' + formatterCOP.format(Number(data.stats.ventasHoy) || 0);
           document.getElementById('statPedidos').textContent = Number(data.stats.pedidosHoy) || 0;
           document.getElementById('statStock').textContent = Number(data.stats.stockTotal) || 0;
           
           if(data.config) {
             document.getElementById('cfgMeta').value = data.config.meta;
             document.getElementById('cfgRegalo').value = data.config.regalo;
+            
+            // Cargar estado del switch
+            const isActivo = (data.config.puntos === 'SI');
+            document.getElementById('cfgPuntosActivo').checked = isActivo;
+            const txt = document.getElementById('txtEstadoPuntos');
+            txt.textContent = isActivo ? 'Activado' : 'Desactivado';
+            txt.style.color = isActivo ? 'var(--success)' : 'var(--danger)';
           }
 
           let stockHtml = (data.bajoStock || []).map(p => `<tr><td>${p.nombre}</td><td>${p.proveedor}</td><td><span class="tag low">${p.stock}</span></td></tr>`).join('');
@@ -203,7 +243,7 @@
             document.getElementById('tablaPendientes').innerHTML = data.pendientes.map(p => `
               <tr>
                 <td><img src="${p.ImagenURL.split(',')[0].trim()}" onerror="this.src='https://via.placeholder.com/40'"></td>
-                <td>${p.Nombre} (${p.Tallas})</td><td>${p.Proveedor}</td><td>$${p.Costo}</td><td>$${p.Precio_Actual}</td>
+                <td>${p.Nombre} (${p.Tallas})</td><td>${p.Proveedor}</td><td>$${formatterCOP.format(p.Costo)}</td><td>$${formatterCOP.format(p.Precio_Actual)}</td>
                 <td>
                   <button class="btn btn-sm btn-green" onclick="cambiarEstado(${p.fila}, 'Aprobado')">Aprobar</button>
                   <button class="btn btn-sm btn-red" onclick="cambiarEstado(${p.fila}, 'Rechazado')">Rechazar</button>
@@ -233,7 +273,7 @@
         const res = await fetch(`${API_URL}?action=getVentasFechas&start=${inicio}&end=${fin}&t=${Date.now()}`);
         const data = await res.json();
         if(data.status === 'success' && data.ventas.length > 0) {
-          tbody.innerHTML = data.ventas.map(v => `<tr><td>${v.fecha}</td><td>${v.id}</td><td>${v.cliente}</td><td>${v.productos}</td><td>$${v.total}</td><td>${v.estado}</td></tr>`).join('');
+          tbody.innerHTML = data.ventas.map(v => `<tr><td>${v.fecha}</td><td>${v.id}</td><td>${v.cliente}</td><td>${v.productos}</td><td>$${formatterCOP.format(v.total)}</td><td>${v.estado}</td></tr>`).join('');
         } else { tbody.innerHTML = '<tr><td colspan="6">No hay ventas en este rango.</td></tr>'; }
       } catch(e) { tbody.innerHTML = '<tr><td colspan="6">Error al consultar.</td></tr>'; }
     }
