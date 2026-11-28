@@ -97,7 +97,7 @@ img { display: block; max-width: 100%; }
 .cat-chip:hover { color: var(--text); border-color: var(--border-hi); }
 .cat-chip.active { background: linear-gradient(135deg, var(--rose-hi), var(--rose)); color: var(--bg); border-color: transparent; font-weight: 700; box-shadow: 0 8px 25px rgba(230,140,175,0.3); }
 
-/* CATALOGO BASE: 4 COLUMNAS EN PANTALLAS GRANDES (HORIZONTAL) */
+/* CATALOGO BASE: 4 COLUMNAS EN PANTALLAS GRANDES (PC) */
 .catalog { 
   position: relative; 
   z-index: 1; 
@@ -179,8 +179,14 @@ img { display: block; max-width: 100%; }
 .modal-close:hover { background: var(--danger); border-color: var(--danger); }
 .modal-grid { display: grid; grid-template-columns: 1fr 1fr; }
 
-.modal-img-container { background: var(--surface-hi); display: flex; flex-direction: column; }
-#modalMainImg { width: 100%; height: 500px; object-fit: cover; }
+/* AJUSTE DE LA FOTO EN EL MODAL (PARA QUE NO SE RECORTE) */
+.modal-img-container { background: var(--bg); display: flex; flex-direction: column; }
+#modalMainImg { 
+  width: 100%; 
+  height: 500px; 
+  object-fit: contain; /* <--- ESTO HACE QUE LA FOTO SE VEA COMPLETA */
+  background-color: var(--bg-soft); /* Fondo oscuro para que resalte la prenda */
+}
 .gallery-thumbs { display: flex; gap: 10px; padding: 15px; background: var(--bg); overflow-x: auto; border-top: 1px solid var(--border); }
 .gallery-thumb { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; cursor: pointer; opacity: 0.5; transition: all 0.3s; border: 2px solid transparent; }
 .gallery-thumb:hover { opacity: 0.8; }
@@ -217,7 +223,7 @@ img { display: block; max-width: 100%; }
 
 /* ============ RESPONSIVE ============ */
 
-/* Tablets acostadas o pantallas medianas (hasta 1200px) */
+/* Tablets acostadas o pantallas medianas */
 @media (max-width: 1200px) {
   .catalog { 
     grid-template-columns: repeat(4, 1fr); 
@@ -225,14 +231,14 @@ img { display: block; max-width: 100%; }
   }
 }
 
-/* Tablets verticales (hasta 1024px) - AQUÍ FORZAMOS LAS 3 COLUMNAS */
+/* Tablets verticales (hasta 1024px) - 3 COLUMNAS */
 @media (max-width: 1024px) {
   .header { padding: 16px 24px; }
   .hero { padding: 60px 24px 40px; }
   .filters { padding: 20px 24px 24px; }
   .catalog { 
     padding: 20px 24px 60px; 
-    grid-template-columns: repeat(3, 1fr); /* 3 COLUMNAS EN VERTICAL */
+    grid-template-columns: repeat(3, 1fr); 
     gap: 15px;
   }
   .card-title { font-size: 1rem; }
@@ -241,19 +247,36 @@ img { display: block; max-width: 100%; }
   .card-cta { padding: 10px; font-size: 0.75rem; }
   .points-badge { font-size: 0.65rem; padding: 4px 8px; }
   .discount-badge { font-size: 0.65rem; padding: 6px 10px; top: 10px; left: 10px; }
+  #modalMainImg { height: 400px; } /* Modal de foto más pequeño en tablets */
 }
 
-/* Celulares o tablets muy pequeñas (hasta 768px) - 2 columnas */
+/* Celulares y tablets pequeñas (hasta 768px) - 3 COLUMNAS TAMBIÉN */
 @media (max-width: 768px) {
   .header { padding: 14px 20px; }
   .hero { padding: 50px 20px 40px; }
   .hero-stats { gap: 20px; padding: 16px 24px; }
   .filters { padding: 20px 20px 24px; }
+  
+  /* AQUÍ FORZAMOS LAS 3 COLUMNAS EN MÓVIL */
   .catalog { 
-    padding: 20px 20px 60px; 
-    grid-template-columns: repeat(2, 1fr); 
-    gap: 12px; 
+    padding: 15px 10px 60px; 
+    grid-template-columns: repeat(3, 1fr); 
+    gap: 8px; 
   }
+  
+  /* Achicamos las tarjetas para que quepan 3 en celular */
+  .card-body { padding: 10px 5px; }
+  .card-cat { font-size: 0.55rem; margin-bottom: 4px; letter-spacing: 0.1em; }
+  .card-title { font-size: 0.8rem; margin-bottom: 6px; line-height: 1.2; }
+  .price-old { font-size: 0.7rem; }
+  .price-new { font-size: 1.1rem; }
+  .card-cta { padding: 8px 2px; font-size: 0.6rem; letter-spacing: 0.05em; margin-top: 8px; }
+  
+  /* Achicamos los avisos de descuento y puntos */
+  .points-badge { font-size: 0.5rem; padding: 3px 5px; top: 5px; right: 5px; }
+  .discount-badge { font-size: 0.55rem; padding: 4px 6px; top: 5px; left: 5px; }
+  .stock-tag { display: none; } /* Ocultamos el stock en celular para que no estorbe */
+  
   .modal-grid { grid-template-columns: 1fr; }
   .modal-info { padding: 24px; }
   .modal-title { font-size: 1.5rem; }
@@ -266,5 +289,6 @@ img { display: block; max-width: 100%; }
   .cart-item img { width: 100%; height: 150px; }
   .cart-header { padding: 15px; }
   .cart-footer { padding: 15px; }
-  #modalMainImg { height: 300px; }
+  
+  #modalMainImg { height: 300px; object-fit: contain; } /* Ajuste de foto en móvil */
 }
