@@ -289,6 +289,10 @@ window.agregarAlCarrito = function(id) {
   const existente = carrito.find(x => String(x.id) === String(id) && x.talla === tallaElegida && x.imagen === fotoElegida);
   
   if (existente) { 
+    // VALIDACIÓN: Si la cantidad actual + 1 supera el stock, bloquea
+    if (existente.cantidad + 1 > Number(p.Stock)) {
+      return mostrarToast('No puedes agregar más, supera el stock disponible.', 'error');
+    }
     existente.cantidad++; 
   } else { 
     let puntosItem = 0;
@@ -428,11 +432,20 @@ function actualizarCarrito() {
 }
 
 window.cambiarCantidad = function(index, delta) { 
+  const item = carrito[index];
+  
+  // Si está intentando sumar (+), validamos el stock
+  if (delta > 0) {
+    const prod = productos.find(p => String(p.ID) === String(item.id));
+    if (prod && item.cantidad + delta > Number(prod.Stock)) {
+      return mostrarToast('No hay más unidades en stock', 'error');
+    }
+  }
+
   carrito[index].cantidad += delta; 
   if (carrito[index].cantidad <= 0) carrito.splice(index, 1); 
   actualizarCarrito(); 
 }
-window.eliminarDelCarrito = function(index) { carrito.splice(index, 1); actualizarCarrito(); }
 
 function finalizarCompra() {
   if (!carrito.length) return mostrarToast('Tu selección está vacía', 'error');
