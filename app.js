@@ -7,10 +7,10 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw7gnp6dx6DywtM
 const formatterCOP = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 0 });
 function formatMoney(amount) { return '$' + formatterCOP.format(amount); }
 
-const VALOR_PUNTO = 1000; 
-let META_GANANCIA = 100000; 
+const VALOR_PUNTO = 0; 
+let META_GANANCIA = 0; 
 let META_PUNTOS = META_GANANCIA / VALOR_PUNTO; 
-let PORCENTAJE_REGALO = 10; 
+let PORCENTAJE_REGALO = 0; 
 let SISTEMA_PUNTOS_ACTIVO = true; // <-- NUEVA VARIABLE
 
 let productos = [];
