@@ -1,5 +1,9 @@
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw7gnp6dx6DywtMtapzZttYTWaq1pG43XTNvpExw2IVkARrsHIiXUCSf7MhiizMJpJ9GA/exec';
 
+// Formateador de Pesos Colombianos
+const formatterCOP = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 0 });
+function formatMoney(amount) { return '$' + formatterCOP.format(amount); }
+
 let pedidos = [];
 let pedidosFiltrados = [];
 let pedidoAProcesar = null;
@@ -12,7 +16,7 @@ async function cargarDatos() {
     if (data.status === 'success') {
       document.getElementById('countPendientes').textContent = data.stats.pendientes;
       document.getElementById('countEmpacados').textContent = data.stats.empacados;
-      document.getElementById('countVentas').textContent = '$' + data.stats.ventasHoy;
+      document.getElementById('countVentas').textContent = formatMoney(data.stats.ventasHoy);
       
       pedidos = data.pedidos || [];
       pedidosFiltrados = [...pedidos];
@@ -21,17 +25,15 @@ async function cargarDatos() {
   } catch(e) { console.error("Error al cargar datos:", e); }
 }
 
-// FUNCIÓN PARA FORMATEAR LOS PRODUCTOS CON IMAGEN
+// LECTOR DE ETIQUETAS [IMG]
 function formatearProductosConImagen(textoProductos, paraTirilla = false) {
   if (!textoProductos) return '';
   
-  return textoProductos.split('|').map(item => {
-    // Separamos el texto de la imagen usando ||
-    let parts = item.split('||');
+  return textoProductos.split(' | ').map(item => {
+    let parts = item.split('[IMG]');
     let texto = parts[0].trim();
     let imagen = parts[1] ? parts[1].trim() : '';
     
-    // Si estamos en la tarjeta del panel, mostramos un diseño bonito
     if (!paraTirilla) {
       return `
         <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px; background:rgba(255,255,255,0.05); padding:8px; border-radius:8px;">
@@ -40,7 +42,6 @@ function formatearProductosConImagen(textoProductos, paraTirilla = false) {
         </div>
       `;
     } else {
-      // Si es para la tirilla de impresión, un diseño más limpio
       return `
         <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px; font-size:12px;">
           ${imagen ? `<img src="${imagen}" style="width:40px; height:40px; object-fit:cover; border-radius:4px;">` : ''}
@@ -72,7 +73,7 @@ function renderPedidos() {
 
       <div class="pedido-totales">
         <span>Total</span>
-        <span class="pedido-total-amount">$${p.total}</span>
+        <span class="pedido-total-amount">${formatMoney(p.total)}</span>
       </div>
       <button class="btn-empacar" onclick="abrirTirilla(${p.fila}, '${p.id}', '${p.productos}', ${p.subtotal}, ${p.descuento}, ${p.total}, '${p.cliente}', '${p.cel}', '${p.email}', '${p.hora}')">Ver Tirilla / Empacar</button>
     </div>
@@ -83,11 +84,10 @@ function abrirTirilla(fila, id, productos, subtotal, descuento, total, cliente, 
   pedidoAProcesar = fila;
   const hoy = new Date().toLocaleDateString();
   
-  // Limpiamos el texto para la tirilla (quitamos el [Prov: X] pero mantenemos las fotos)
   let prodLimpios = productos.replace(/\[Prov: .*?\]/g, '');
   const prodsHTML = formatearProductosConImagen(prodLimpios, true);
   
-  let descuentoHTML = descuento > 0 ? `<div style="display:flex; justify-content:space-between;"><span>Descuento:</span><span>-$${descuento}</span></div>` : '';
+  let descuentoHTML = descuento > 0 ? `<div style="display:flex; justify-content:space-between;"><span>Descuento:</span><span>-${formatMoney(descuento)}</span></div>` : '';
 
   document.getElementById('ticketContent').innerHTML = `
     <div style="text-align:center;">
@@ -108,11 +108,11 @@ function abrirTirilla(fila, id, productos, subtotal, descuento, total, cliente, 
     </div>
     <hr style="border-top:1px dashed #000;">
     <div style="font-size:13px; margin-top:10px;">
-      <div style="display:flex; justify-content:space-between;"><span>Subtotal:</span><span>$${subtotal}</span></div>
+      <div style="display:flex; justify-content:space-between;"><span>Subtotal:</span><span>${formatMoney(subtotal)}</span></div>
       ${descuentoHTML}
     </div>
     <div style="text-align:right; font-size:16px; font-weight:bold; margin-top:10px; border-top:1px dashed #000; padding-top:5px;">
-      TOTAL: $${total}
+      TOTAL: ${formatMoney(total)}
     </div>
     <div style="text-align:center; font-size:10px; margin-top:20px;">¡Gracias por tu compra!</div>
   `;
