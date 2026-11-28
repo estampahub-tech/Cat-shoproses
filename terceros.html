@@ -7,16 +7,22 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', sans-serif; background: #0a0810; color: #f5f0f3; padding: 20px; display: flex; justify-content: center; }
-    .container { width: 100%; max-width: 500px; background: #17141f; padding: 30px; border-radius: 16px; border: 1px solid #e68caf; margin-top: 50px; }
+    .container { width: 100%; max-width: 500px; background: #17141f; padding: 30px; border-radius: 16px; border: 1px solid #e68caf; margin-top: 20px; margin-bottom: 50px; }
     h1 { color: #e68caf; text-align: center; font-size: 1.5rem; margin-bottom: 20px; }
-    input, select { width: 100%; padding: 12px; margin-bottom: 15px; background: #0a0810; border: 1px solid #444; border-radius: 8px; color: white; outline: none; }
+    input, select { width: 100%; padding: 12px; margin-bottom: 15px; background: #0a0810; border: 1px solid #444; border-radius: 8px; color: white; outline: none; font-family: 'Inter', sans-serif; }
     input:focus, select:focus { border-color: #e68caf; }
-    button { width: 100%; padding: 15px; background: #e68caf; color: #0a0810; border: none; border-radius: 8px; font-weight: bold; font-size: 1rem; cursor: pointer; }
+    label { font-size: 0.85rem; color: #b0a5b3; display: block; margin-bottom: 5px; margin-left: 5px; }
+    button { width: 100%; padding: 15px; background: #e68caf; color: #0a0810; border: none; border-radius: 8px; font-weight: bold; font-size: 1rem; cursor: pointer; transition: all 0.3s; }
     button:active { transform: scale(0.98); }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     #loginScreen { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 80vh; }
     .hidden { display: none !important; }
-    #msg { text-align: center; margin-top: 15px; font-weight: bold; }
+    #msg { text-align: center; margin-top: 15px; font-weight: bold; min-height: 24px; }
+    .file-upload-wrapper { background: #0a0810; border: 2px dashed #e68caf; border-radius: 8px; padding: 20px; text-align: center; margin-bottom: 15px; cursor: pointer; position: relative; }
+    .file-upload-wrapper input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .file-upload-text { color: #e68caf; font-size: 0.9rem; pointer-events: none; }
+    #previewContainer { display: flex; gap: 10px; overflow-x: auto; margin-bottom: 15px; padding-bottom: 5px; }
+    #previewContainer img { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; border: 1px solid #e68caf; }
   </style>
 </head>
 <body>
@@ -32,7 +38,10 @@
     <p style="text-align:center; font-size:0.8rem; color:#b0a5b3; margin-bottom:20px;">Shop Roses la venderá y te pagaremos tu costo al final del día.</p>
     
     <form id="productForm">
-      <input type="text" id="nombre" placeholder="Nombre de la prenda" required>
+      <label>Nombre de la prenda</label>
+      <input type="text" id="nombre" placeholder="Ej: Blusa Satinada" required>
+      
+      <label>Categoría</label>
       <select id="categoria" required>
         <option value="">Selecciona categoría...</option>
         <option value="Camisetas">Camisetas</option>
@@ -41,19 +50,47 @@
         <option value="Blusas">Blusas</option>
         <option value="Accesorios">Accesorios</option>
       </select>
-      <input type="number" id="precio_costo" placeholder="Tu precio (lo que te pagamos)" required>
-      <input type="number" id="precio_venta" placeholder="Precio al público (con ganancia)" required>
-      <input type="number" id="stock" placeholder="Cantidad en stock" required>
-      <input type="text" id="tallas" placeholder="Tallas (ej: S, M, L o Única)" required>
-      <input type="text" id="imagen" placeholder="Enlaces de fotos separados por coma (URL1, URL2)" required>
-      <input type="text" id="proveedor" placeholder="Nombre de tu local" required>
-      <button type="submit" id="btnSubmit">Subir Prenda</button>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label>Tu Precio (Costo)</label>
+          <input type="number" id="precio_costo" placeholder="Ej: 30000" required>
+        </div>
+        <div>
+          <label>Precio Público</label>
+          <input type="number" id="precio_venta" placeholder="Ej: 50000" required>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label>Cantidad (Stock)</label>
+          <input type="number" id="stock" placeholder="Ej: 10" required>
+        </div>
+        <div>
+          <label>Tallas</label>
+          <input type="text" id="tallas" placeholder="Ej: S, M, L" required>
+        </div>
+      </div>
+
+      <label>Fotos de la prenda (Puedes subir varias)</label>
+      <div class="file-upload-wrapper">
+        <input type="file" id="imagen" accept="image/*" multiple required onchange="previewImages(event)">
+        <p class="file-upload-text">📸 Toca aquí para subir fotos</p>
+      </div>
+      <div id="previewContainer"></div>
+
+      <label>Nombre de tu local</label>
+      <input type="text" id="proveedor" placeholder="Ej: Modas Ana" required>
+      
+      <button type="submit" id="btnSubmit" style="margin-top:10px;">Subir Prenda</button>
     </form>
     <p id="msg"></p>
   </div>
 
   <script>
     const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw7gnp6dx6DywtMtapzZttYTWaq1pG43XTNvpExw2IVkARrsHIiXUCSf7MhiizMJpJ9GA/exec';
+    const IMGBB_API_KEY = 'e43a88b41f1e5d00328b6d3bf7377b31';
 
     function verificarAcceso() {
       const code = document.getElementById('accessCode').value.trim();
@@ -65,57 +102,106 @@
       }
     }
 
+    // Mostrar vista previa de las fotos
+    function previewImages(event) {
+      const container = document.getElementById('previewContainer');
+      container.innerHTML = '';
+      const files = event.target.files;
+      
+      if (files.length > 5) {
+        alert('Por favor, sube un máximo de 5 fotos.');
+        event.target.value = ''; // Limpiar input
+        return;
+      }
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const img = document.createElement('img');
+          img.src = e.target.result;
+          container.appendChild(img);
+        }
+        reader.readAsDataURL(file);
+      }
+    }
+
     document.getElementById('productForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = document.getElementById('btnSubmit');
       const msg = document.getElementById('msg');
       
-      btn.textContent = 'Subiendo...';
+      const fileInput = document.getElementById('imagen');
+      const files = fileInput.files;
+
+      if (files.length === 0) {
+        msg.style.color = '#ff4d6d';
+        msg.textContent = 'Por favor selecciona al menos una foto.';
+        return;
+      }
+
+      btn.textContent = 'Subiendo fotos...';
       btn.disabled = true;
       msg.textContent = '';
 
-      const payload = {
-        action: 'addProduct',
-        nombre: document.getElementById('nombre').value,
-        categoria: document.getElementById('categoria').value,
-        precio_costo: document.getElementById('precio_costo').value,
-        precio_venta: document.getElementById('precio_venta').value,
-        stock: document.getElementById('stock').value,
-        tallas: document.getElementById('tallas').value,
-        imagen: document.getElementById('imagen').value,
-        proveedor: document.getElementById('proveedor').value
-      };
-
-      // Temporizador de seguridad (10 segundos máximo)
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
-
       try {
+        // 1. SUBIR IMÁGENES A IMGBB
+        let uploadedUrls = [];
+        
+        for (let i = 0; i < files.length; i++) {
+          const formData = new FormData();
+          formData.append('image', files[i]);
+
+          const imgbbRes = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
+            method: 'POST',
+            body: formData
+          });
+          
+          const imgbbData = await imgbbRes.json();
+          
+          if (imgbbData.success) {
+            uploadedUrls.push(imgbbData.data.url);
+          } else {
+            throw new Error('Error subiendo imagen a ImgBB');
+          }
+        }
+
+        btn.textContent = 'Guardando prenda...';
+        
+        // 2. UNIR ENLACES Y GUARDAR EN GOOGLE SHEETS
+        const urlsConcatenadas = uploadedUrls.join(',');
+
+        const payload = {
+          action: 'addProduct',
+          nombre: document.getElementById('nombre').value,
+          categoria: document.getElementById('categoria').value,
+          precio_costo: document.getElementById('precio_costo').value,
+          precio_venta: document.getElementById('precio_venta').value,
+          stock: document.getElementById('stock').value,
+          tallas: document.getElementById('tallas').value,
+          imagen: urlsConcatenadas, // Aquí enviamos todas las URLs separadas por coma
+          proveedor: document.getElementById('proveedor').value
+        };
+
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload),
-          signal: controller.signal
+          body: JSON.stringify(payload)
         });
         
-        clearTimeout(timeoutId);
         const data = await res.json();
         
         if(data.status === 'success') {
           msg.style.color = '#2ecc71';
           msg.textContent = '¡Prenda subida con éxito! Pendiente de aprobación.';
           document.getElementById('productForm').reset();
+          document.getElementById('previewContainer').innerHTML = '';
         } else {
           throw new Error(data.message || 'Error del servidor');
         }
       } catch(err) {
-        clearTimeout(timeoutId);
         msg.style.color = '#ff4d6d';
-        if (err.name === 'AbortError') {
-          msg.textContent = 'El servidor tardó mucho en responder. Verifica tu Apps Script.';
-        } else {
-          msg.textContent = 'Error al subir. Avisa al administrador.';
-        }
+        msg.textContent = err.message || 'Error al subir. Verifica tu conexión.';
       } finally {
         btn.textContent = 'Subir Prenda';
         btn.disabled = false;
