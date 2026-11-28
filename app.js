@@ -101,6 +101,9 @@ function postCarga() {
   renderCategorias();
   renderCatalogo();
   if ($('#statProducts')) $('#statProducts').textContent = productos.length;
+  
+  // NUEVO: Extraer todas las imágenes para el protector de pantalla
+  extraerImagenesParaProtector();
 }
 
 function renderCategorias() {
@@ -514,6 +517,81 @@ function mostrarToast(msg, tipo) {
   const t = document.createElement('div'); t.className = `toast ${tipo}`; t.textContent = msg;
   toastContainer.appendChild(t); setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, 2400);
 }
+
+// ==========================================
+// LÓGICA DEL PROTECTOR DE PANTALLA (SLIDESHOW)
+// ==========================================
+let idleTimer;
+let slideshowInterval;
+let currentSlideIndex = 0;
+let slideshowImages = [];
+
+function extraerImagenesParaProtector() {
+  slideshowImages = [];
+  productos.forEach(p => {
+    if (p.ImagenURL) {
+      // Separamos por si hay varias fotos en un mismo producto
+      const urls = p.ImagenURL.split(',').map(u => u.trim()).filter(Boolean);
+      slideshowImages.push(...urls);
+    }
+  });
+  // Mezclamos el orden para que sea aleatorio
+  slideshowImages.sort(() => Math.random() - 0.5);
+}
+
+function iniciarTemporizadorInactividad() {
+  clearTimeout(idleTimer);
+  
+  // Si el protector está activo, lo quitamos al tocar
+  if (document.getElementById('screensaver').classList.contains('active')) {
+    detenerProtector();
+  }
+  
+  // Configuramos 60,000 ms = 1 minuto
+  idleTimer = setTimeout(mostrarProtector, 60000); 
+}
+
+function mostrarProtector() {
+  if (slideshowImages.length === 0) return; // Si no hay fotos, no hace nada
+
+  const saver = document.getElementById('screensaver');
+  const img = document.getElementById('screensaverImg');
+  
+  saver.classList.add('active');
+  currentSlideIndex = 0;
+  img.src = slideshowImages[currentSlideIndex];
+  img.classList.remove('fade-out');
+
+  // Cambiar foto cada 4 segundos
+  slideshowInterval = setInterval(() => {
+    img.classList.add('fade-out');
+    
+    setTimeout(() => {
+      currentSlideIndex = (currentSlideIndex + 1) % slideshowImages.length;
+      img.src = slideshowImages[currentSlideIndex];
+      img.classList.remove('fade-out');
+    }, 500); // Espera a que termine la animación de fundido
+  }, 4000);
+}
+
+function detenerProtector() {
+  const saver = document.getElementById('screensaver');
+  saver.classList.remove('active');
+  clearInterval(slideshowInterval);
+}
+
+// Detectar cuando el usuario toca o mueve la pantalla para reiniciar el tiempo
+['mousemove', 'mousedown', 'touchstart', 'scroll', 'keydown'].forEach(evt => {
+  document.addEventListener(evt, iniciarTemporizadorInactividad);
+});
+
+// Iniciar el temporizador apenas cargue la página
+document.addEventListener('DOMContentLoaded', () => {
+  iniciarTemporizadorInactividad();
+});
+
+// Si tocan el protector directamente, se quita de inmediato
+document.getElementById('screensaver')?.addEventListener('click', detenerProtector);
 
 function bindEvents() {
   $('#cartBtn')?.addEventListener('click', () => { $('#cartOverlay').classList.add('open'); });
