@@ -51,7 +51,7 @@ function getAllImages(urlString) {
 document.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => { $('#loader')?.classList.add('hidden'); }, 1000);
   
-  const cachedProds = localStorage.getItem('shoproses_catalogo_v9'); // v9 para actualizar
+  const cachedProds = localStorage.getItem('shoproses_catalogo_v10'); // Versión 10
   if (cachedProds) {
     const parsed = JSON.parse(cachedProds);
     productos = parsed.productos;
@@ -81,7 +81,7 @@ async function cargarProductos() {
       PORCENTAJE_REGALO = Number(data.config.regalo) || 10;
     }
 
-    localStorage.setItem('shoproses_catalogo_v9', JSON.stringify({ productos: productos, config: { meta: META_GANANCIA, regalo: PORCENTAJE_REGALO } }));
+    localStorage.setItem('shoproses_catalogo_v10', JSON.stringify({ productos: productos, config: { meta: META_GANANCIA, regalo: PORCENTAJE_REGALO } }));
     postCarga();
   } catch (err) { 
     console.error('Error cargando:', err); 
@@ -162,8 +162,12 @@ function renderCatalogo() {
   });
 }
 
+// 🔥 GUARDAMOS LA FOTO EN data-current-img
 window.cambiarFotoPrincipal = function(elemento, url) {
-  document.getElementById('modalMainImg').src = url;
+  const mainImg = document.getElementById('modalMainImg');
+  mainImg.src = url;
+  mainImg.setAttribute('data-current-img', url); // Guardamos la URL exacta
+  
   document.querySelectorAll('.gallery-thumb').forEach(img => img.classList.remove('active'));
   elemento.classList.add('active');
 }
@@ -228,7 +232,8 @@ function abrirModal(id) {
   $('#modalContent').innerHTML = `
     <div class="modal-grid">
       <div class="modal-img-container">
-        <img id="modalMainImg" src="${mainImg}" onerror="this.src='https://via.placeholder.com/500'">
+        <!-- AQUÍ AGREGAMOS data-current-img INICIAL -->
+        <img id="modalMainImg" src="${mainImg}" data-current-img="${mainImg}" onerror="this.src='https://via.placeholder.com/500'">
         ${thumbsHTML}
       </div>
       <div class="modal-info">
@@ -255,7 +260,7 @@ function abrirModal(id) {
   $('#modalOverlay').classList.add('open');
 }
 
-// 🔥 AQUÍ ESTÁ LA CORRECCIÓN: TOMA LA IMAGEN QUE ESTÁ EN PANTALLA
+// 🔥 AQUÍ LEEMOS LA FOTO GUARDADA EN EL ATRIBUTO
 window.agregarAlCarrito = function(id) {
   const p = productos.find(x => String(x.ID).trim() === String(id).trim());
   if (!p || Number(p.Stock) <= 0) return mostrarToast('Producto agotado', 'error');
@@ -263,11 +268,11 @@ window.agregarAlCarrito = function(id) {
   const tallaSelect = document.getElementById('selectTalla');
   const tallaElegida = tallaSelect ? tallaSelect.value : 'Única';
 
-  // Capturamos la foto que el cliente está viendo en la galería
+  // Leemos el atributo que cambiamos con las miniaturas
   const mainImgEl = document.getElementById('modalMainImg');
-  const fotoElegida = mainImgEl ? mainImgEl.src : getFirstImage(p.ImagenURL);
+  const fotoElegida = mainImgEl ? mainImgEl.getAttribute('data-current-img') : getFirstImage(p.ImagenURL);
 
-  // Buscamos si ya está ese MISMO producto, en la MISMA talla y MISMO color (foto)
+  // Buscamos si ya está en el carrito con la misma talla y color
   const existente = carrito.find(x => String(x.id) === String(id) && x.talla === tallaElegida && x.imagen === fotoElegida);
   
   if (existente) { 
@@ -282,7 +287,7 @@ window.agregarAlCarrito = function(id) {
       costo: Number(p.Costo) || 0, 
       talla: tallaElegida, 
       proveedor: p.Proveedor || 'Shop Roses', 
-      imagen: fotoElegida, // <--- AQUÍ GUARDAMOS LA FOTO DEL COLOR ELEGIDO
+      imagen: fotoElegida, // <--- GUARDAMOS LA FOTO EXACTA
       puntos: puntosItem, 
       cantidad: 1 
     }); 
@@ -469,7 +474,7 @@ function mostrarExito(orderId) {
   if(document.getElementById('couponInput')) document.getElementById('couponInput').value = ''; 
   actualizarCarrito(); 
   $('#cartOverlay').classList.remove('open');
-  localStorage.removeItem('shoproses_catalogo_v9'); 
+  localStorage.removeItem('shoproses_catalogo_v10'); 
   cargarProductos(); 
 }
 
