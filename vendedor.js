@@ -21,6 +21,36 @@ async function cargarDatos() {
   } catch(e) { console.error("Error al cargar datos:", e); }
 }
 
+// FUNCIÓN PARA FORMATEAR LOS PRODUCTOS CON IMAGEN
+function formatearProductosConImagen(textoProductos, paraTirilla = false) {
+  if (!textoProductos) return '';
+  
+  return textoProductos.split('|').map(item => {
+    // Separamos el texto de la imagen usando ||
+    let parts = item.split('||');
+    let texto = parts[0].trim();
+    let imagen = parts[1] ? parts[1].trim() : '';
+    
+    // Si estamos en la tarjeta del panel, mostramos un diseño bonito
+    if (!paraTirilla) {
+      return `
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px; background:rgba(255,255,255,0.05); padding:8px; border-radius:8px;">
+          ${imagen ? `<img src="${imagen}" style="width:50px; height:50px; object-fit:cover; border-radius:6px; border:1px solid #e68caf;">` : ''}
+          <span style="font-size:0.95rem; color:#fff; font-weight:500;">${texto}</span>
+        </div>
+      `;
+    } else {
+      // Si es para la tirilla de impresión, un diseño más limpio
+      return `
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px; font-size:12px;">
+          ${imagen ? `<img src="${imagen}" style="width:40px; height:40px; object-fit:cover; border-radius:4px;">` : ''}
+          <span>${texto}</span>
+        </div>
+      `;
+    }
+  }).join('');
+}
+
 function renderPedidos() {
   const list = document.getElementById('pedidosList');
   const empty = document.getElementById('emptyState');
@@ -30,10 +60,20 @@ function renderPedidos() {
 
   list.innerHTML = pedidosFiltrados.map(p => `
     <div class="pedido-card">
-      <div class="pedido-top"><span class="pedido-id">${p.id}</span><span class="pedido-hora">${p.hora}</span></div>
+      <div class="pedido-top">
+        <span class="pedido-id">${p.id}</span>
+        <span class="pedido-hora">${p.hora}</span>
+      </div>
       <p style="color:#e68caf; font-size:0.85rem; margin-bottom:10px;"><strong>Cliente:</strong> ${p.cliente}</p>
-      <div class="pedido-productos">${p.productos.split('|').join('<br>')}</div>
-      <div class="pedido-totales"><span>Total</span><span class="pedido-total-amount">$${p.total}</span></div>
+      
+      <div class="pedido-productos" style="margin-bottom:15px;">
+        ${formatearProductosConImagen(p.productos, false)}
+      </div>
+
+      <div class="pedido-totales">
+        <span>Total</span>
+        <span class="pedido-total-amount">$${p.total}</span>
+      </div>
       <button class="btn-empacar" onclick="abrirTirilla(${p.fila}, '${p.id}', '${p.productos}', ${p.subtotal}, ${p.descuento}, ${p.total}, '${p.cliente}', '${p.cel}', '${p.email}', '${p.hora}')">Ver Tirilla / Empacar</button>
     </div>
   `).join('');
@@ -42,16 +82,40 @@ function renderPedidos() {
 function abrirTirilla(fila, id, productos, subtotal, descuento, total, cliente, cel, email, hora) {
   pedidoAProcesar = fila;
   const hoy = new Date().toLocaleDateString();
-  const prodsHTML = productos.split('|').map(p => `<div style="margin-bottom:5px;">${p.trim()}</div>`).join('');
+  
+  // Limpiamos el texto para la tirilla (quitamos el [Prov: X] pero mantenemos las fotos)
+  let prodLimpios = productos.replace(/\[Prov: .*?\]/g, '');
+  const prodsHTML = formatearProductosConImagen(prodLimpios, true);
+  
   let descuentoHTML = descuento > 0 ? `<div style="display:flex; justify-content:space-between;"><span>Descuento:</span><span>-$${descuento}</span></div>` : '';
 
   document.getElementById('ticketContent').innerHTML = `
-    <div style="text-align:center;"><h2 style="margin:0;">🌹 SHOP ROSES</h2><p style="margin:5px 0; font-size:12px;">Tienda Física</p><hr style="border-top:1px dashed #000;"></div>
-    <div style="font-size:12px; margin-bottom:10px;"><strong>Ticket:</strong> ${id}<br><strong>Fecha:</strong> ${hoy} ${hora}<br><strong>Cliente:</strong> ${cliente}<br><strong>Cel:</strong> ${cel}</div>
-    <hr style="border-top:1px dashed #000;"><div style="font-size:12px; margin:10px 0;"><strong>CANT / DETALLE</strong><br>${prodsHTML}</div>
-    <hr style="border-top:1px dashed #000;"><div style="font-size:13px; margin-top:10px;"><div style="display:flex; justify-content:space-between;"><span>Subtotal:</span><span>$${subtotal}</span></div>${descuentoHTML}</div>
-    <div style="text-align:right; font-size:16px; font-weight:bold; margin-top:10px; border-top:1px dashed #000; padding-top:5px;">TOTAL: $${total}</div>
-    <div style="text-align:center; font-size:10px; margin-top:20px;">¡Gracias por tu compra!</div>`;
+    <div style="text-align:center;">
+      <h2 style="margin:0;">🌹 SHOP ROSES</h2>
+      <p style="margin:5px 0; font-size:12px;">Tienda Física</p>
+      <hr style="border-top:1px dashed #000;">
+    </div>
+    <div style="font-size:12px; margin-bottom:10px;">
+      <strong>Ticket:</strong> ${id}<br>
+      <strong>Fecha:</strong> ${hoy} ${hora}<br>
+      <strong>Cliente:</strong> ${cliente}<br>
+      <strong>Cel:</strong> ${cel}
+    </div>
+    <hr style="border-top:1px dashed #000;">
+    <div style="font-size:12px; margin:10px 0;">
+      <strong>CANT / DETALLE</strong><br>
+      ${prodsHTML}
+    </div>
+    <hr style="border-top:1px dashed #000;">
+    <div style="font-size:13px; margin-top:10px;">
+      <div style="display:flex; justify-content:space-between;"><span>Subtotal:</span><span>$${subtotal}</span></div>
+      ${descuentoHTML}
+    </div>
+    <div style="text-align:right; font-size:16px; font-weight:bold; margin-top:10px; border-top:1px dashed #000; padding-top:5px;">
+      TOTAL: $${total}
+    </div>
+    <div style="text-align:center; font-size:10px; margin-top:20px;">¡Gracias por tu compra!</div>
+  `;
 
   document.getElementById('ticketOverlay').style.display = 'flex';
 }
@@ -80,9 +144,5 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   
   cargarDatos();
-  
-  // OPTIMIZACIÓN: Solo actualizar si la pestaña está visible
-  setInterval(() => {
-    if (!document.hidden) { cargarDatos(); }
-  }, 30000); 
+  setInterval(() => { if (!document.hidden) { cargarDatos(); } }, 30000);
 });
