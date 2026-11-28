@@ -1,5 +1,5 @@
 // ==========================================================
-// SHOP ROSES · Catálogo (Puntos On/Off)
+// SHOP ROSES · Catálogo (Puntos On/Off y Blindado)
 // ==========================================================
 
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw7gnp6dx6DywtMtapzZttYTWaq1pG43XTNvpExw2IVkARrsHIiXUCSf7MhiizMJpJ9GA/exec';
@@ -7,11 +7,12 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw7gnp6dx6DywtM
 const formatterCOP = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 0 });
 function formatMoney(amount) { return '$' + formatterCOP.format(amount); }
 
-const VALOR_PUNTO = 0; 
-let META_GANANCIA = 0; 
+const VALOR_PUNTO = 1000; 
+// ⚠️ VALORES POR DEFECTO SEGUROS (Si la hoja falla o está en 0)
+let META_GANANCIA = 100000; 
 let META_PUNTOS = META_GANANCIA / VALOR_PUNTO; 
-let PORCENTAJE_REGALO = 0; 
-let SISTEMA_PUNTOS_ACTIVO = true; // <-- NUEVA VARIABLE
+let PORCENTAJE_REGALO = 10; 
+let SISTEMA_PUNTOS_ACTIVO = true; 
 
 let productos = [];
 let productoFiltrado = [];
@@ -51,14 +52,14 @@ function getAllImages(urlString) {
 document.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => { $('#loader')?.classList.add('hidden'); }, 1000);
   
-  const cachedProds = localStorage.getItem('shoproses_catalogo_v11'); // v11
+  const cachedProds = localStorage.getItem('shoproses_catalogo_v12'); // v12 para forzar
   if (cachedProds) {
     const parsed = JSON.parse(cachedProds);
     productos = parsed.productos;
     if (parsed.config) {
-      META_GANANCIA = parsed.config.meta;
+      META_GANANCIA = Number(parsed.config.meta) || 100000;
       META_PUNTOS = META_GANANCIA / VALOR_PUNTO;
-      PORCENTAJE_REGALO = parsed.config.regalo;
+      PORCENTAJE_REGALO = Number(parsed.config.regalo) || 10;
       SISTEMA_PUNTOS_ACTIVO = (parsed.config.puntos === 'SI');
     }
     postCarga();
@@ -73,7 +74,11 @@ async function cargarProductos() {
     const data = await res.json();
     
     productos = (data.products || []).map(p => ({
-      ...p, Precio_Actual: Number(p.Precio_Actual) || 0, Precio_Antes: Number(p.Precio_Antes) || 0, Costo: Number(p.Costo) || 0, Stock: Number(p.Stock) || 0
+      ...p, 
+      Precio_Actual: Number(p.Precio_Actual) || 0, 
+      Precio_Antes: Number(p.Precio_Antes) || 0, 
+      Costo: Number(p.Costo) || 0, 
+      Stock: Number(p.Stock) || 0
     }));
 
     if (data.config) {
@@ -83,7 +88,7 @@ async function cargarProductos() {
       SISTEMA_PUNTOS_ACTIVO = (data.config.puntos === 'SI');
     }
 
-    localStorage.setItem('shoproses_catalogo_v11', JSON.stringify({ productos: productos, config: { meta: META_GANANCIA, regalo: PORCENTAJE_REGALO, puntos: SISTEMA_PUNTOS_ACTIVO ? 'SI' : 'NO' } }));
+    localStorage.setItem('shoproses_catalogo_v12', JSON.stringify({ productos: productos, config: { meta: META_GANANCIA, regalo: PORCENTAJE_REGALO, puntos: SISTEMA_PUNTOS_ACTIVO ? 'SI' : 'NO' } }));
     postCarga();
   } catch (err) { 
     console.error('Error cargando:', err); 
@@ -129,9 +134,13 @@ function renderCatalogo() {
     const pct = tieneDesc ? Math.round((1 - p.Precio_Actual / p.Precio_Antes) * 100) : 0;
     const soldOut = Number(p.Stock) <= 0;
     const enCarrito = carrito.find(c => String(c.id) === String(p.ID));
-    const puntos = Math.floor((p.Precio_Actual - p.Costo) / VALOR_PUNTO);
     
-    // SOLO MOSTRAMOS PUNTOS SI ESTA ACTIVO EL SISTEMA
+    // VALIDACIÓN: Si el costo es mayor o igual al precio, no da puntos.
+    let puntos = 0;
+    if (p.Precio_Actual > p.Costo) {
+      puntos = Math.floor((p.Precio_Actual - p.Costo) / VALOR_PUNTO);
+    }
+    
     const puntosHTML = (SISTEMA_PUNTOS_ACTIVO && puntos > 0) ? `<span class="points-badge">⭐ +${puntos} pts</span>` : '';
     const imgPrincipal = getFirstImage(p.ImagenURL);
 
@@ -229,9 +238,12 @@ function abrirModal(id) {
 
   const enCarritoPrincipal = carrito.find(c => String(c.id) === String(p.ID));
   const isSoldOut = Number(p.Stock) <= 0;
-  const puntos = Math.floor((p.Precio_Actual - p.Costo) / VALOR_PUNTO);
   
-  // SOLO MOSTRAMOS EL AVISO DE PUNTOS SI ESTA ACTIVO
+  let puntos = 0;
+  if (p.Precio_Actual > p.Costo) {
+    puntos = Math.floor((p.Precio_Actual - p.Costo) / VALOR_PUNTO);
+  }
+  
   const avisoPuntosHTML = (SISTEMA_PUNTOS_ACTIVO && puntos > 0) ? `<div style="background: rgba(240, 204, 85, 0.15); border: 1px solid #f0cc55; border-radius: 8px; padding: 10px; text-align: center; margin-bottom: 20px; color: #f0cc55; font-weight: bold;">⭐ Gana ${puntos} Puntos con esta prenda</div>` : '';
 
   $('#modalContent').innerHTML = `
@@ -279,7 +291,11 @@ window.agregarAlCarrito = function(id) {
   if (existente) { 
     existente.cantidad++; 
   } else { 
-    const puntosItem = Math.floor((Number(p.Precio_Actual) - Number(p.Costo || 0)) / VALOR_PUNTO);
+    let puntosItem = 0;
+    if (p.Precio_Actual > p.Costo) {
+      puntosItem = Math.floor((p.Precio_Actual - p.Costo) / VALOR_PUNTO);
+    }
+    
     carrito.push({ 
       id: p.ID, nombre: p.Nombre, precio: Number(p.Precio_Actual), precioAntes: Number(p.Precio_Antes) || Number(p.Precio_Actual),
       costo: Number(p.Costo) || 0, talla: tallaElegida, proveedor: p.Proveedor || 'Shop Roses', imagen: fotoElegida, 
@@ -313,7 +329,7 @@ function actualizarCarrito() {
         <img src="${i.imagen}" onerror="this.src='https://via.placeholder.com/100/17141f/e68caf?text=+'">
         <div class="cart-item-info">
           <h4>${i.nombre}</h4>
-          <p style="font-size:0.85rem;color:#b0a5b3">Talla: ${i.talla} ${SISTEMA_PUNTOS_ACTIVO ? `| ⭐ ${puntosItem} pts` : ''}</p>
+          <p style="font-size:0.85rem;color:#b0a5b3">Talla: ${i.talla} ${SISTEMA_PUNTOS_ACTIVO && puntosItem > 0 ? `| ⭐ ${puntosItem} pts` : ''}</p>
           
           <div style="display:flex; align-items:baseline; gap:8px; margin-top:4px; flex-wrap:wrap;">
             ${tieneDesc ? `<span style="text-decoration:line-through; color:#6e6472; font-size:0.9rem;">${formatMoney(i.precioAntes * i.cantidad)}</span>` : ''}
@@ -345,9 +361,8 @@ function actualizarCarrito() {
   
   let descuentoRegalo = 0;
 
-  // 🔥 LOGICA DEL SISTEMA DE PUNTOS ON/OFF
   if (SISTEMA_PUNTOS_ACTIVO) {
-    if (puntosTotales >= META_PUNTOS && carrito.length > 0) {
+    if (META_PUNTOS > 0 && puntosTotales >= META_PUNTOS && carrito.length > 0) {
       $('#giftCard').style.display = 'block';
       $('#progressContainer').style.display = 'block';
       $('#progressText').innerHTML = '🎉 <strong>¡Meta alcanzada!</strong> Has desbloqueado el regalo.';
@@ -365,13 +380,15 @@ function actualizarCarrito() {
         $('#progressContainer').style.display = 'block';
         const faltante = Math.ceil(META_PUNTOS - puntosTotales);
         $('#progressText').innerHTML = `Te faltan <strong>${faltante} Puntos</strong> para llevarte un <strong>${PORCENTAJE_REGALO}% extra</strong> de descuento. (Tienes ${puntosTotales} pts)`;
-        const pct = (puntosTotales / META_PUNTOS) * 100;
+        
+        let pct = 0;
+        if (META_PUNTOS > 0) pct = (puntosTotales / META_PUNTOS) * 100;
+        
         $('#progressBar').style.width = `${Math.min(100, pct)}%`;
         $('#progressBar').style.background = 'linear-gradient(90deg, #e68caf, #f0cc55)';
       } else { $('#progressContainer').style.display = 'none'; }
     }
   } else {
-    // SI ESTA DESACTIVADO, OCULTAMOS TODO
     $('#giftCard').style.display = 'none';
     $('#cartGiftRow').style.display = 'none';
     $('#progressContainer').style.display = 'none';
@@ -441,7 +458,7 @@ async function procesarPago() {
   let descuentoCupon = cuponAplicado ? (cuponAplicado.Tipo === '%' ? Math.round(precioActualTotal * (cuponAplicado.Valor/100)) : cuponAplicado.Valor) : 0;
   
   let descuentoRegalo = 0;
-  if (SISTEMA_PUNTOS_ACTIVO && puntosTotales >= META_PUNTOS && carrito.length > 0) {
+  if (SISTEMA_PUNTOS_ACTIVO && META_PUNTOS > 0 && puntosTotales >= META_PUNTOS && carrito.length > 0) {
     descuentoRegalo = Math.round(precioActualTotal * (PORCENTAJE_REGALO/100));
   }
 
@@ -476,7 +493,7 @@ function mostrarExito(orderId) {
   if(document.getElementById('couponInput')) document.getElementById('couponInput').value = ''; 
   actualizarCarrito(); 
   $('#cartOverlay').classList.remove('open');
-  localStorage.removeItem('shoproses_catalogo_v11'); 
+  localStorage.removeItem('shoproses_catalogo_v12'); 
   cargarProductos(); 
 }
 
