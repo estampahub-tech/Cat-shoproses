@@ -292,3 +292,18 @@ img { display: block; max-width: 100%; }
   
   #modalMainImg { height: 300px; object-fit: contain; } /* Ajuste de foto en móvil */
 }
+
+/* ============ PROTECTOR DE PANTALLA ============ */
+.screensaver {
+  position: fixed; inset: 0; background: #050508; z-index: 999999;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; visibility: hidden; transition: opacity 0.8s ease, visibility 0.8s;
+  cursor: pointer;
+}
+.screensaver.active { opacity: 1; visibility: visible; }
+.screensaver img { 
+  max-width: 100%; max-height: 100%; object-fit: contain; 
+  transition: opacity 0.5s ease;
+  box-shadow: 0 0 50px rgba(0,0,0,0.8);
+}
+.screensaver img.fade-out { opacity: 0; }
