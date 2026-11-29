@@ -1,5 +1,5 @@
 // ==========================================================
-// SHOP ROSES · Catálogo (Puntos On/Off y Blindado)
+// SHOP ROSES · Catálogo (Puntos On/Off, Cupones y Blindado)
 // ==========================================================
 
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw7gnp6dx6DywtMtapzZttYTWaq1pG43XTNvpExw2IVkARrsHIiXUCSf7MhiizMJpJ9GA/exec';
@@ -8,10 +8,9 @@ const formatterCOP = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 0 }
 function formatMoney(amount) { return '$' + formatterCOP.format(amount); }
 
 const VALOR_PUNTO = 1000; 
-// ⚠️ VALORES POR DEFECTO SEGUROS (Si la hoja falla o está en 0)
-let META_GANANCIA = 1000000; 
+let META_GANANCIA = 100000; 
 let META_PUNTOS = META_GANANCIA / VALOR_PUNTO; 
-let PORCENTAJE_REGALO = 2; 
+let PORCENTAJE_REGALO = 10; 
 let SISTEMA_PUNTOS_ACTIVO = true; 
 
 let productos = [];
@@ -52,7 +51,7 @@ function getAllImages(urlString) {
 document.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => { $('#loader')?.classList.add('hidden'); }, 1000);
   
-  const cachedProds = localStorage.getItem('shoproses_catalogo_v12'); // v12 para forzar
+  const cachedProds = localStorage.getItem('shoproses_catalogo_v14'); // v14
   if (cachedProds) {
     const parsed = JSON.parse(cachedProds);
     productos = parsed.productos;
@@ -88,7 +87,7 @@ async function cargarProductos() {
       SISTEMA_PUNTOS_ACTIVO = (data.config.puntos === 'SI');
     }
 
-    localStorage.setItem('shoproses_catalogo_v12', JSON.stringify({ productos: productos, config: { meta: META_GANANCIA, regalo: PORCENTAJE_REGALO, puntos: SISTEMA_PUNTOS_ACTIVO ? 'SI' : 'NO' } }));
+    localStorage.setItem('shoproses_catalogo_v14', JSON.stringify({ productos: productos, config: { meta: META_GANANCIA, regalo: PORCENTAJE_REGALO, puntos: SISTEMA_PUNTOS_ACTIVO ? 'SI' : 'NO' } }));
     postCarga();
   } catch (err) { 
     console.error('Error cargando:', err); 
@@ -98,8 +97,7 @@ async function cargarProductos() {
 
 function postCarga() {
   productoFiltrado = [...productos];
-  // Mezcla los productos aleatoriamente
-  productoFiltrado.sort(() => Math.random() - 0.5); 
+  productoFiltrado.sort(() => Math.random() - 0.5); // Aleatorio
   
   renderCategorias();
   renderCatalogo();
@@ -130,8 +128,7 @@ function aplicarFiltros() {
     const coincideBusqueda = !texto || (p.Nombre || '').toLowerCase().includes(texto);
     return coincideCat && coincideBusqueda;
   });
-  // Vuelve a mezclar los resultados de la búsqueda o categoría
-  productoFiltrado.sort(() => Math.random() - 0.5); 
+  productoFiltrado.sort(() => Math.random() - 0.5); // Aleatorio
   renderCatalogo();
 }
 
@@ -144,7 +141,6 @@ function renderCatalogo() {
     const soldOut = Number(p.Stock) <= 0;
     const enCarrito = carrito.find(c => String(c.id) === String(p.ID));
     
-    // VALIDACIÓN: Si el costo es mayor o igual al precio, no da puntos.
     let puntos = 0;
     if (p.Precio_Actual > p.Costo) {
       puntos = Math.floor((p.Precio_Actual - p.Costo) / VALOR_PUNTO);
@@ -219,7 +215,7 @@ function abrirModal(id) {
     let itemsCrossSell = '';
     String(compIdRaw).split(',').forEach(compId => {
       const cleanId = compId.trim();
-      const complemento = productos.find(x => String(x.ID).trim() === cleanId);
+      const complemento = productos.find(x => String(x.ID).trim().toLowerCase() === cleanId.toLowerCase());
       
       if (complemento) {
         const enCarritoComp = carrito.find(c => String(c.id) === String(complemento.ID));
@@ -298,7 +294,6 @@ window.agregarAlCarrito = function(id) {
   const existente = carrito.find(x => String(x.id) === String(id) && x.talla === tallaElegida && x.imagen === fotoElegida);
   
   if (existente) { 
-    // VALIDACIÓN: Si la cantidad actual + 1 supera el stock, bloquea
     if (existente.cantidad + 1 > Number(p.Stock)) {
       return mostrarToast('No puedes agregar más, supera el stock disponible.', 'error');
     }
@@ -442,19 +437,17 @@ function actualizarCarrito() {
 
 window.cambiarCantidad = function(index, delta) { 
   const item = carrito[index];
-  
-  // Si está intentando sumar (+), validamos el stock
   if (delta > 0) {
     const prod = productos.find(p => String(p.ID) === String(item.id));
     if (prod && item.cantidad + delta > Number(prod.Stock)) {
       return mostrarToast('No hay más unidades en stock', 'error');
     }
   }
-
   carrito[index].cantidad += delta; 
   if (carrito[index].cantidad <= 0) carrito.splice(index, 1); 
   actualizarCarrito(); 
 }
+window.eliminarDelCarrito = function(index) { carrito.splice(index, 1); actualizarCarrito(); }
 
 function finalizarCompra() {
   if (!carrito.length) return mostrarToast('Tu selección está vacía', 'error');
@@ -487,9 +480,18 @@ async function procesarPago() {
   const descuentoTotal = descuentoCupon + descuentoRegalo;
   const totalFinal = Math.max(0, precioActualTotal - descuentoTotal);
 
+  // 🔥 AQUÍ ESTÁ EL ARREGLO: Enviamos el cupón al servidor
   const payload = { 
-    action: 'placeOrder', items: carrito, subtotal: precioActualTotal, descuento: descuentoTotal, total: totalFinal, 
-    cliente_nombre: nombre, cliente_id: cedula, cliente_cel: celular, cliente_email: email 
+    action: 'placeOrder', 
+    items: carrito, 
+    subtotal: precioActualTotal, 
+    descuento: descuentoTotal, 
+    total: totalFinal, 
+    cliente_nombre: nombre, 
+    cliente_id: cedula, 
+    cliente_cel: celular, 
+    cliente_email: email,
+    cupon: cuponAplicado ? cuponAplicado.Codigo : '' 
   };
 
   const controller = new AbortController();
@@ -515,7 +517,7 @@ function mostrarExito(orderId) {
   if(document.getElementById('couponInput')) document.getElementById('couponInput').value = ''; 
   actualizarCarrito(); 
   $('#cartOverlay').classList.remove('open');
-  localStorage.removeItem('shoproses_catalogo_v12'); 
+  localStorage.removeItem('shoproses_catalogo_v14'); 
   cargarProductos(); 
 }
 
@@ -523,81 +525,6 @@ function mostrarToast(msg, tipo) {
   const t = document.createElement('div'); t.className = `toast ${tipo}`; t.textContent = msg;
   toastContainer.appendChild(t); setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, 2400);
 }
-
-// ==========================================
-// LÓGICA DEL PROTECTOR DE PANTALLA (SLIDESHOW)
-// ==========================================
-let idleTimer;
-let slideshowInterval;
-let currentSlideIndex = 0;
-let slideshowImages = [];
-
-function extraerImagenesParaProtector() {
-  slideshowImages = [];
-  productos.forEach(p => {
-    if (p.ImagenURL) {
-      // Separamos por si hay varias fotos en un mismo producto
-      const urls = p.ImagenURL.split(',').map(u => u.trim()).filter(Boolean);
-      slideshowImages.push(...urls);
-    }
-  });
-  // Mezclamos el orden para que sea aleatorio
-  slideshowImages.sort(() => Math.random() - 0.5);
-}
-
-function iniciarTemporizadorInactividad() {
-  clearTimeout(idleTimer);
-  
-  // Si el protector está activo, lo quitamos al tocar
-  if (document.getElementById('screensaver').classList.contains('active')) {
-    detenerProtector();
-  }
-  
-  // Configuramos 15,000 ms = 1 minuto
-  idleTimer = setTimeout(mostrarProtector, 15000); 
-}
-
-function mostrarProtector() {
-  if (slideshowImages.length === 0) return; // Si no hay fotos, no hace nada
-
-  const saver = document.getElementById('screensaver');
-  const img = document.getElementById('screensaverImg');
-  
-  saver.classList.add('active');
-  currentSlideIndex = 0;
-  img.src = slideshowImages[currentSlideIndex];
-  img.classList.remove('fade-out');
-
-  // Cambiar foto cada 4 segundos
-  slideshowInterval = setInterval(() => {
-    img.classList.add('fade-out');
-    
-    setTimeout(() => {
-      currentSlideIndex = (currentSlideIndex + 1) % slideshowImages.length;
-      img.src = slideshowImages[currentSlideIndex];
-      img.classList.remove('fade-out');
-    }, 500); // Espera a que termine la animación de fundido
-  }, 3000);
-}
-
-function detenerProtector() {
-  const saver = document.getElementById('screensaver');
-  saver.classList.remove('active');
-  clearInterval(slideshowInterval);
-}
-
-// Detectar cuando el usuario toca o mueve la pantalla para reiniciar el tiempo
-['mousemove', 'mousedown', 'touchstart', 'scroll', 'keydown'].forEach(evt => {
-  document.addEventListener(evt, iniciarTemporizadorInactividad);
-});
-
-// Iniciar el temporizador apenas cargue la página
-document.addEventListener('DOMContentLoaded', () => {
-  iniciarTemporizadorInactividad();
-});
-
-// Si tocan el protector directamente, se quita de inmediato
-document.getElementById('screensaver')?.addEventListener('click', detenerProtector);
 
 function bindEvents() {
   $('#cartBtn')?.addEventListener('click', () => { $('#cartOverlay').classList.add('open'); });
@@ -623,3 +550,67 @@ function bindEvents() {
     } catch(e) { mostrarToast('Error', 'error'); }
   });
 }
+
+// ==========================================
+// LÓGICA DEL PROTECTOR DE PANTALLA (SLIDESHOW)
+// ==========================================
+let idleTimer;
+let slideshowInterval;
+let currentSlideIndex = 0;
+let slideshowImages = [];
+
+function extraerImagenesParaProtector() {
+  slideshowImages = [];
+  productos.forEach(p => {
+    if (p.ImagenURL) {
+      const urls = p.ImagenURL.split(',').map(u => u.trim()).filter(Boolean);
+      slideshowImages.push(...urls);
+    }
+  });
+  slideshowImages.sort(() => Math.random() - 0.5);
+}
+
+function iniciarTemporizadorInactividad() {
+  clearTimeout(idleTimer);
+  if (document.getElementById('screensaver') && document.getElementById('screensaver').classList.contains('active')) {
+    detenerProtector();
+  }
+  idleTimer = setTimeout(mostrarProtector, 60000); 
+}
+
+function mostrarProtector() {
+  if (slideshowImages.length === 0) return; 
+
+  const saver = document.getElementById('screensaver');
+  const img = document.getElementById('screensaverImg');
+  
+  saver.classList.add('active');
+  currentSlideIndex = 0;
+  img.src = slideshowImages[currentSlideIndex];
+  img.classList.remove('fade-out');
+
+  slideshowInterval = setInterval(() => {
+    img.classList.add('fade-out');
+    setTimeout(() => {
+      currentSlideIndex = (currentSlideIndex + 1) % slideshowImages.length;
+      img.src = slideshowImages[currentSlideIndex];
+      img.classList.remove('fade-out');
+    }, 500);
+  }, 4000);
+}
+
+function detenerProtector() {
+  const saver = document.getElementById('screensaver');
+  if(saver) saver.classList.remove('active');
+  clearInterval(slideshowInterval);
+}
+
+['mousemove', 'mousedown', 'touchstart', 'scroll', 'keydown'].forEach(evt => {
+  document.addEventListener(evt, iniciarTemporizadorInactividad);
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  iniciarTemporizadorInactividad();
+});
+
+document.getElementById('screensaver')?.addEventListener('click', detenerProtector);
