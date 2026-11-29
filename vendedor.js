@@ -1,6 +1,5 @@
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw7gnp6dx6DywtMtapzZttYTWaq1pG43XTNvpExw2IVkARrsHIiXUCSf7MhiizMJpJ9GA/exec';
 
-// Formateador de Pesos Colombianos
 const formatterCOP = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 0 });
 function formatPesos(amount) { return '$' + formatterCOP.format(amount); }
 
@@ -25,7 +24,6 @@ async function cargarDatos() {
   } catch(e) { console.error("Error al cargar datos:", e); }
 }
 
-// LECTOR DE ETIQUETAS ###IMG###
 function formatearProductosConImagen(textoProductos, paraTirilla = false) {
   if (!textoProductos) return '';
   
@@ -123,15 +121,15 @@ function abrirTirilla(fila, id, productos, subtotal, descuento, total, cliente, 
 document.addEventListener('DOMContentLoaded', () => {
   const btnCobrar = document.getElementById('btnCobrar');
   if (btnCobrar) {
-        btnCobrar.addEventListener('click', async () => {
+    btnCobrar.addEventListener('click', async () => {
       if (!pedidoAProcesar) return;
       
-      // Preguntamos el nombre del vendedor (solo la primera vez)
-      let vendedorName = localStorage.getItem('shoproses_seller_name');
-      if (!vendedorName) {
-        vendedorName = prompt("Ingresa tu nombre para registrar la venta:");
-        if (!vendedorName) return; // Si cancela, no cobra
-        localStorage.setItem('shoproses_seller_name', vendedorName);
+      // 🔥 AQUÍ ESTÁ EL ARREGLO: Preguntamos SIEMPRE el nombre
+      let vendedorName = prompt("Ingresa tu nombre para registrar la venta:");
+      
+      // Si cancela o deja el campo vacío, no lo deja cobrar
+      if (!vendedorName || vendedorName.trim() === '') {
+        return alert('Debes ingresar tu nombre para cobrar.');
       }
 
       btnCobrar.textContent = 'Procesando...'; 
