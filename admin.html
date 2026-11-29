@@ -127,6 +127,13 @@
       <tbody id="tablaStock"><tr><td colspan="3">Cargando...</td></tr></tbody>
     </table>
 
+    <!-- NUEVA SECCIÓN: GESTIONAR INVENTARIO -->
+    <h2>📦 Gestionar Inventario Completo</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Producto</th><th>Proveedor</th><th>Stock (Editable)</th><th>Acciones</th></tr></thead>
+      <tbody id="tablaInventario"><tr><td colspan="5">Cargando inventario...</td></tr></tbody>
+    </table>
+
     <h2>📊 Historial de Ventas por Fechas</h2>
     <div class="date-filter">
       <label>Desde: <input type="date" id="fechaInicio"></label>
@@ -134,8 +141,8 @@
       <button class="btn" onclick="consultarVentas()">Consultar</button>
     </div>
     <table>
-      <thead><tr><th>Fecha</th><th>Ticket</th><th>Cliente</th><th>Productos</th><th>Total</th><th>Estado</th></tr></thead>
-      <tbody id="tablaVentas"><tr><td colspan="6">Selecciona un rango de fechas.</td></tr></tbody>
+      <thead><tr><th>Fecha</th><th>Ticket</th><th>Cliente</th><th>Productos</th><th>Vendedor</th><th>Total</th><th>Estado</th></tr></thead>
+      <tbody id="tablaVentas"><tr><td colspan="7">Selecciona un rango de fechas.</td></tr></tbody>
     </table>
   </div>
 
@@ -215,6 +222,7 @@
 
     async function cargarTodo() {
       document.getElementById('tablaPendientes').innerHTML = '<tr><td colspan="6">Cargando...</td></tr>';
+      document.getElementById('tablaInventario').innerHTML = '<tr><td colspan="5">Cargando inventario...</td></tr>';
       
       try {
         const res = await fetch(API_URL + '?action=getAdminData&t=' + Date.now());
@@ -229,7 +237,6 @@
             document.getElementById('cfgMeta').value = data.config.meta;
             document.getElementById('cfgRegalo').value = data.config.regalo;
             
-            // Cargar estado del switch
             const isActivo = (data.config.puntos === 'SI');
             document.getElementById('cfgPuntosActivo').checked = isActivo;
             const txt = document.getElementById('txtEstadoPuntos');
@@ -253,9 +260,29 @@
           } else {
             document.getElementById('tablaPendientes').innerHTML = '<tr><td colspan="6">No hay productos pendientes por revisar.</td></tr>';
           }
+
+          // RENDERIZAR INVENTARIO COMPLETO
+          if(data.inventarioCompleto) {
+            document.getElementById('tablaInventario').innerHTML = data.inventarioCompleto.map(p => `
+              <tr>
+                <td style="font-size:0.75rem; color:var(--dim);">${p.ID}</td>
+                <td>${p.Nombre || p.nombre}</td>
+                <td>${p.Proveedor || 'Shop Roses'}</td>
+                <td>
+                  <input type="number" id="stock-${p.ID}" value="${p.Stock !== undefined ? p.Stock : p.stock}" style="width:70px; padding:5px; border-radius:5px; border:1px solid #444; background:#0a0810; color:white; text-align:center;">
+                </td>
+                <td>
+                  <button class="btn btn-sm btn-green" onclick="guardarStock('${p.ID}')">Guardar</button>
+                  <button class="btn btn-sm btn-red" onclick="eliminarProd('${p.ID}')">Eliminar</button>
+                </td>
+              </tr>
+            `).join('');
+          }
+
         } else { throw new Error(data.message); }
       } catch(e) {
         document.getElementById('tablaPendientes').innerHTML = '<tr><td colspan="6" style="color:red;">Error de conexión. Verifica el Apps Script.</td></tr>';
+        document.getElementById('tablaInventario').innerHTML = '<tr><td colspan="5" style="color:red;">Error al cargar inventario.</td></tr>';
       }
     }
 
@@ -264,19 +291,60 @@
       try { await fetch(`${API_URL}?action=cambiarAprobacion&fila=${fila}&estado=${estado}&t=${Date.now()}`); cargarTodo(); } catch(e) { alert('Error'); }
     }
 
+    // NUEVAS FUNCIONES DE INVENTARIO
+    async function guardarStock(id) {
+      const nuevoStock = document.getElementById(`stock-${id}`).value;
+      if(!confirm(`¿Actualizar stock del producto a ${nuevoStock} unidades?`)) return;
+      try {
+        const res = await fetch(`${API_URL}?action=actualizarStock&id=${id}&stock=${nuevoStock}&t=${Date.now()}`);
+        const data = await res.json();
+        if (data.status === 'success') {
+          alert('✅ Stock actualizado');
+          cargarTodo();
+        } else {
+          alert('Error: ' + data.message);
+        }
+      } catch(e) { alert('Error al actualizar'); }
+    }
+
+    async function eliminarProd(id) {
+      if(!confirm(`⚠️ ¿Estás seguro de ELIMINAR el producto con ID ${id}? Esta acción no se puede deshacer y lo quitará del catálogo.`)) return;
+      try {
+        const res = await fetch(`${API_URL}?action=eliminarProducto&id=${id}&t=${Date.now()}`);
+        const data = await res.json();
+        if (data.status === 'success') {
+          alert('🗑️ Producto eliminado');
+          cargarTodo();
+        } else {
+          alert('Error: ' + data.message);
+        }
+      } catch(e) { alert('Error al eliminar'); }
+    }
+
     async function consultarVentas() {
       const inicio = document.getElementById('fechaInicio').value;
       const fin = document.getElementById('fechaFin').value;
       if(!inicio || !fin) return alert('Selecciona ambas fechas');
-      const tbody = document.getElementById('tablaVentas'); tbody.innerHTML = '<tr><td colspan="6">Consultando...</td></tr>';
+      const tbody = document.getElementById('tablaVentas'); 
+      tbody.innerHTML = '<tr><td colspan="7">Consultando...</td></tr>';
 
       try {
         const res = await fetch(`${API_URL}?action=getVentasFechas&start=${inicio}&end=${fin}&t=${Date.now()}`);
         const data = await res.json();
         if(data.status === 'success' && data.ventas.length > 0) {
-          tbody.innerHTML = data.ventas.map(v => `<tr><td>${v.fecha}</td><td>${v.id}</td><td>${v.cliente}</td><td>${v.productos}</td><td>$${formatterCOP.format(v.total)}</td><td>${v.estado}</td></tr>`).join('');
-        } else { tbody.innerHTML = '<tr><td colspan="6">No hay ventas en este rango.</td></tr>'; }
-      } catch(e) { tbody.innerHTML = '<tr><td colspan="6">Error al consultar.</td></tr>'; }
+          tbody.innerHTML = data.ventas.map(v => `
+            <tr>
+              <td>${v.fecha}</td>
+              <td>${v.id}</td>
+              <td>${v.cliente}</td>
+              <td>${v.productos}</td>
+              <td>${v.vendedor || '-'}</td>
+              <td>$${formatterCOP.format(v.total)}</td>
+              <td>${v.estado}</td>
+            </tr>
+          `).join('');
+        } else { tbody.innerHTML = '<tr><td colspan="7">No hay ventas en este rango.</td></tr>'; }
+      } catch(e) { tbody.innerHTML = '<tr><td colspan="7">Error al consultar.</td></tr>'; }
     }
   </script>
 </body>
