@@ -123,18 +123,28 @@ function abrirTirilla(fila, id, productos, subtotal, descuento, total, cliente, 
 document.addEventListener('DOMContentLoaded', () => {
   const btnCobrar = document.getElementById('btnCobrar');
   if (btnCobrar) {
-    btnCobrar.addEventListener('click', async () => {
+        btnCobrar.addEventListener('click', async () => {
       if (!pedidoAProcesar) return;
-      btnCobrar.textContent = 'Procesando...'; btnCobrar.disabled = true;
+      
+      // Preguntamos el nombre del vendedor (solo la primera vez)
+      let vendedorName = localStorage.getItem('shoproses_seller_name');
+      if (!vendedorName) {
+        vendedorName = prompt("Ingresa tu nombre para registrar la venta:");
+        if (!vendedorName) return; // Si cancela, no cobra
+        localStorage.setItem('shoproses_seller_name', vendedorName);
+      }
+
+      btnCobrar.textContent = 'Procesando...'; 
+      btnCobrar.disabled = true;
 
       try {
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'marcarEmpacado', fila: pedidoAProcesar, cobrado: true })
+          body: JSON.stringify({ action: 'marcarEmpacado', fila: pedidoAProcesar, cobrado: true, vendedor: vendedorName })
         });
         const data = await res.json();
         if (data.status === 'success') {
-          alert('Pedido cobrado. Correo enviado al cliente.');
+          alert(`Pedido cobrado por ${vendedorName}. Correo enviado al cliente.`);
           document.getElementById('ticketOverlay').style.display = 'none';
           cargarDatos();
         }
