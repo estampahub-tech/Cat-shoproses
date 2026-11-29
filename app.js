@@ -98,12 +98,16 @@ async function cargarProductos() {
 
 function postCarga() {
   productoFiltrado = [...productos];
+  // Mezcla los productos aleatoriamente
+  productoFiltrado.sort(() => Math.random() - 0.5); 
+  
   renderCategorias();
   renderCatalogo();
   if ($('#statProducts')) $('#statProducts').textContent = productos.length;
   
-  // NUEVO: Extraer todas las imágenes para el protector de pantalla
-  extraerImagenesParaProtector();
+  if (typeof extraerImagenesParaProtector === 'function') {
+    extraerImagenesParaProtector();
+  }
 }
 
 function renderCategorias() {
@@ -126,6 +130,8 @@ function aplicarFiltros() {
     const coincideBusqueda = !texto || (p.Nombre || '').toLowerCase().includes(texto);
     return coincideCat && coincideBusqueda;
   });
+  // Vuelve a mezclar los resultados de la búsqueda o categoría
+  productoFiltrado.sort(() => Math.random() - 0.5); 
   renderCatalogo();
 }
 
